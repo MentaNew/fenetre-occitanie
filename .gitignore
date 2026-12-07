@@ -36,3 +36,7 @@ experiments/*
 sandbox_actions/
 # - forecast.py results (forecasts.csv, evaluation_metrics.csv)
 outputs/
+
+# Generated site (python -m website.build)
+website/_site/
+_site/

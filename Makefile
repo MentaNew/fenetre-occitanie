@@ -11,7 +11,7 @@ SUPPLY_MW ?= 8505
 # 0 = real tools (Timestral, optimizer, ClickHouse proposals); 1 = labelled stubs, no ClickHouse or model needed
 USE_STUBS ?= 0
 
-.PHONY: load jobs run run-catch approve-list backtest serve test check-llm-rule
+.PHONY: load jobs run run-catch approve-list backtest serve test check-llm-rule site
 
 load:
 	PYTHONPATH=$(ROOT) $(PY) -m fenetre.data.load_eco2mix
@@ -36,6 +36,9 @@ serve:
 
 test:           ## no network: Mistral, ClickHouse and Timestral are faked
 	PYTHONPATH=$(ROOT) $(PY) -m unittest discover -s tests
+
+site:           ## the project site and replay demo, from records/ (no network): open website/_site/index.html
+	PYTHONPATH=$(ROOT) $(PY) -m website.build
 
 check-llm-rule:
 	@! grep -rn --include="*.py" "Mistral(" $(ROOT)/fenetre $(ROOT)/web | grep -v "fenetre/llm.py" && echo "OK: all Mistral calls go through fenetre/llm.py"

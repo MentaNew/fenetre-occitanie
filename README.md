@@ -99,6 +99,11 @@ pip install -r requirements.txt   # includes timestral from GitHub; CPU torch is
 cp .env.example .env              # fill in Mistral, ClickHouse and Langfuse keys; .env is never committed
 ```
 
+## Site and replay demo
+`make site` builds a small static site into `website/_site/` (open `index.html`): the pitch, a click-through of a
+recorded run with a simulated human gate, the held-out results, and the limits. It reads only [`records/`](records/README.md)
+and calls no model. The `pages.yml` workflow publishes it to GitHub Pages.
+
 ## Data
 Raw data is not committed. The pipeline reads it from ClickHouse: `make load` downloads the RTE éCO2mix regional
 exports from ODRÉ and loads them, recording each file's sha256 in the `snapshots` table. The standalone
@@ -135,7 +140,7 @@ Source: RTE éCO2mix via ODRÉ (Open Data Réseaux Énergies), Licence Ouverte /
 | **Yaswanthkumar Gothireddy** | The standalone Timestral forecast and evaluation script (`forecast.py`) |
 | **Abderrahmane Jarmouni** ([@JarmouniA](https://github.com/JarmouniA)) | Architecture, the dataset, integrating the agents onto the real pipeline, `run.sh` |
 
-Since the hackathon I have added CI and made `run.sh` work outside the team container. The git history shows who
+Since the hackathon I have added CI, made `run.sh` work outside the team container, and built the site and replay demo. The git history shows who
 wrote what.
 
 ## Credits
