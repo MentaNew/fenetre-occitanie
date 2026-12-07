@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Fenêtre on Occitanie: every step to run it from this container, in one place.
+# Fenêtre on Occitanie: every step to run it, in one place.
 #
 #   ./run.sh setup                 create .venv (CPU torch, timestral, deps) and check the model weights
 #   ./run.sh check                 preflight: .env, Mistral key, ClickHouse, Langfuse, weights (no LLM call)
@@ -12,8 +12,8 @@
 #   ./run.sh reject  <id> "<your name>" "<reason>"
 #   ./run.sh backtest              held-out backtest from 15 Oct 2026 (Timestral vs baselines)
 #
-# Secrets: ClickHouse + Langfuse + model in .env (git-ignored). The Mistral key is read from $MISTRAL_KEY_FILE
-# (default ~/mistral-api-key) into this process only; it is never printed or written to the repo.
+# Secrets: ClickHouse + Langfuse + model in .env (git-ignored). The Mistral key comes from MISTRAL_API_KEY (.env or
+# the environment), else from $MISTRAL_KEY_FILE (default ~/mistral-api-key); it is never printed or written to the repo.
 # Not here on purpose: `make load` (data is loaded) and `make jobs` (it TRUNCATEs the shared jobs table).
 set -euo pipefail
 
@@ -25,6 +25,9 @@ WEIGHTS="$HOME/.cache/huggingface/hub/models--mistralai--Timestral-209M"
 say() { printf '\033[1m%s\033[0m\n' "$*"; }
 die() { printf 'error: %s\n' "$*" >&2; exit 1; }
 
+# first address of this machine: `hostname -I` on Linux; macOS has no -I, so fall back to localhost
+host_ip() { { hostname -I 2>/dev/null || true; } | awk '{print $1}' | grep . || echo 127.0.0.1; }
+
 weights_cached() { compgen -G "$WEIGHTS/snapshots/*/model.safetensors" >/dev/null; }
 
 env_up() {
@@ -32,8 +35,8 @@ env_up() {
   # shellcheck disable=SC1091
   source "$VENV/bin/activate"
   [ -f .env ] || die "no .env: cp .env.example .env and fill in ClickHouse, Langfuse (and the model)"
-  if [ -z "${MISTRAL_API_KEY:-}" ]; then
-    [ -r "$MISTRAL_KEY_FILE" ] || die "no Mistral key: set MISTRAL_API_KEY or put it in $MISTRAL_KEY_FILE"
+  if [ -z "${MISTRAL_API_KEY:-}" ] && ! grep -Eq '^(export )?MISTRAL_API_KEY=.+' .env; then
+    [ -r "$MISTRAL_KEY_FILE" ] || die "no Mistral key: set MISTRAL_API_KEY (in .env or the environment) or put it in $MISTRAL_KEY_FILE"
     MISTRAL_API_KEY="$(tr -d '[:space:]' < "$MISTRAL_KEY_FILE")"
     export MISTRAL_API_KEY
   fi
@@ -108,7 +111,9 @@ EOF
 }
 
 cmd_test() {
-  env_up
+  [ -x "$VENV/bin/python" ] || die "no virtualenv: run ./run.sh setup"
+  # shellcheck disable=SC1091
+  source "$VENV/bin/activate"
   make -s test
   make -s check-llm-rule
 }
@@ -119,7 +124,7 @@ case "${1:-help}" in
   test)       cmd_test ;;
   run)        shift; env_up; make -s run USE_STUBS=0 "$@" ;;
   run-catch)  shift; env_up; make -s run-catch USE_STUBS=0 "$@" ;;
-  serve)      shift; env_up; say "web UI on port ${PORT:-8001}: VS Code Ports tab, or http://$(hostname -I | awk '{print $1}'):${PORT:-8001}"
+  serve)      shift; env_up; say "web UI on port ${PORT:-8001}: VS Code Ports tab, or http://$(host_ip):${PORT:-8001}"
               make -s serve HOST=0.0.0.0 "$@" ;;
   proposals)  env_up; python -m fenetre.approval.approve --list ;;
   approve|reject)
