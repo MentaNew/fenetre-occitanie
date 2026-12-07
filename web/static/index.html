@@ -343,26 +343,74 @@
               </div>
             </div>
 
+            <!-- PLAIN-ENGLISH 3-STEP BLIND TEST EXPLAINER -->
+            <div class="card bt-explainer-strip">
+              <div class="bt-exp-step">
+                <span class="bt-exp-num">1</span>
+                <div>
+                  <strong>Hide the Future</strong>
+                  <span>We pick real dates after Oct 15 (after Timestral's release) and hide the next 7 days of real Occitanie load.</span>
+                </div>
+              </div>
+              <div class="bt-exp-step">
+                <span class="bt-exp-num">2</span>
+                <div>
+                  <strong>Model vs. Old Habit</strong>
+                  <span><strong>Timestral-209M (Ours)</strong> and <strong>Calendar 8-Week (Baseline)</strong> each predict blind and schedule the same maintenance job.</span>
+                </div>
+              </div>
+              <div class="bt-exp-step">
+                <span class="bt-exp-num">3</span>
+                <div>
+                  <strong>Score Against Reality</strong>
+                  <span>We reveal actual Occitanie grid load and compare accuracy, safety-band hit rate (target 80%), and real peak stress.</span>
+                </div>
+              </div>
+            </div>
+
             <div class="bt-kpis" id="bt-kpis">
               <div class="card bt-kpi">
-                <span class="stat-label">Pinball Gain vs. Calendar 8w</span>
+                <span class="stat-label">Forecast Skill Gain vs. Baseline</span>
                 <span class="bt-kpi-val accent-green tabular" id="bt-pinball-gain">—</span>
-                <span class="stat-sub" id="bt-pinball-sub">Mean q10/q50/q90 pinball loss</span>
+                <span class="stat-sub" id="bt-pinball-sub">Sharper q10/q50/q90 range vs. Cal-8w</span>
               </div>
               <div class="card bt-kpi">
-                <span class="stat-label">q10–q90 Band Calibration</span>
+                <span class="stat-label">Safety Band Hit Rate (q10–q90)</span>
                 <span class="bt-kpi-val accent-teal tabular" id="bt-coverage">—</span>
-                <span class="stat-sub">Target ≈ 80.0% inside band</span>
+                <span class="stat-sub" id="bt-coverage-sub">Target 80% inside q10–q90 range</span>
               </div>
               <div class="card bt-kpi">
-                <span class="stat-label">Peak Exposure Saved vs. Cal-8w</span>
+                <span class="stat-label">Peak Grid Stress Saved</span>
                 <span class="bt-kpi-val ch-yellow tabular" id="bt-regret-saved">—</span>
-                <span class="stat-sub" id="bt-regret-sub">Decision regret reduction (MW)</span>
+                <span class="stat-sub" id="bt-regret-sub">Lower realized peak vs. Cal-8w habit</span>
               </div>
               <div class="card bt-kpi">
-                <span class="stat-label">Post–Oct 15 Origins Evaluated</span>
+                <span class="stat-label">Unseen Test Weeks</span>
                 <span class="bt-kpi-val accent-orange tabular" id="bt-origins">—</span>
-                <span class="stat-sub" id="bt-origins-sub">Real ODRÉ Occitanie holdout</span>
+                <span class="stat-sub" id="bt-origins-sub">Strictly post–Oct 15 ODRÉ data</span>
+              </div>
+            </div>
+
+            <!-- SIDE-BY-SIDE VISUAL MODEL VS BASELINE COMPARISON -->
+            <div class="bt-compare-grid" id="bt-compare-grid">
+              <div class="card bt-compare-card">
+                <div class="card-section-head">
+                  <h3>Forecast Accuracy: Timestral (Ours) vs. Baseline</h3>
+                  <span class="metric-chip chip-yellow">Lower error is better</span>
+                </div>
+                <div id="bt-forecast-bars" class="bt-bars-list">
+                  <div class="empty-note">Loading Model vs. Baseline comparison...</div>
+                </div>
+              </div>
+
+              <div class="card bt-compare-card">
+                <div class="card-section-head">
+                  <h3>Maintenance Decision: Realized Grid Peak</h3>
+                  <span class="metric-chip chip-orange">Lower peak = safer window</span>
+                </div>
+                <div id="bt-decision-bars" class="bt-bars-list">
+                  <div class="empty-note">Loading Decision Replay comparison...</div>
+                </div>
               </div>
             </div>
 

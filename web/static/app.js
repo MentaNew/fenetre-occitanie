@@ -928,15 +928,74 @@
 
   function renderBacktest(d) {
     const h = d.headline || {};
+    const fs = d.forecast_scores || {};
+    const cal8Cov = fs.calendar_8w?.coverage_pct;
+
     $("bt-pinball-gain").textContent = `${h.pinball_gain_vs_cal8_pct >= 0 ? "+" : ""}${fmtNum(h.pinball_gain_vs_cal8_pct, 1)}%`;
-    $("bt-pinball-sub").textContent = `Timestral ${fmtNum(h.timestral_mean_pinball, 1)} vs Cal-8w ${fmtNum(h.calendar8w_mean_pinball, 1)} MW`;
+    $("bt-pinball-sub").textContent = `Timestral ${fmtNum(h.timestral_mean_pinball, 1)} vs Cal-8w ${fmtNum(h.calendar8w_mean_pinball, 1)} MW pinball`;
     $("bt-coverage").textContent = `${fmtNum(h.coverage_pct, 1)}%`;
+    $("bt-coverage-sub").textContent = cal8Cov != null
+      ? `Target 80% · Cal-8w baseline only hits ${fmtNum(cal8Cov, 1)}%`
+      : "Target 80% inside q10–q90 range";
     $("bt-regret-saved").textContent = `${h.regret_reduction_mw >= 0 ? "+" : ""}${fmtNum(h.regret_reduction_mw, 0)} MW`;
-    $("bt-regret-sub").textContent = `Timestral ${fmtNum(h.timestral_regret_mw, 0)} vs Cal-8w ${fmtNum(h.calendar8w_regret_mw, 0)} MW regret`;
-    $("bt-origins").textContent = `${d.origins_evaluated} origins`;
-    $("bt-origins-sub").textContent = `${d.origin_window} · ${d.elapsed_s}s`;
-    $("bt-chart-title").textContent = `Latest Unseen Week (Origin ${d.sample_origin}) — Actual vs. Timestral-209M vs. Calendar 8w`;
+    $("bt-regret-sub").textContent = `Timestral ${fmtNum(h.timestral_regret_mw, 0)} vs Cal-8w ${fmtNum(h.calendar8w_regret_mw, 0)} MW above Oracle`;
+    $("bt-origins").textContent = `${d.origins_evaluated} weeks`;
+    const shortSpan = String(d.origin_window || "").replace(/\s*\(.*?\)/g, "");
+    $("bt-origins-sub").textContent = `${shortSpan} · Post–Oct 15 (${d.elapsed_s}s)`;
+    $("bt-chart-title").textContent = `Latest Unseen Week (Origin ${d.sample_origin}) — White: Reality vs. Yellow: Timestral vs. Orange: Cal-8w Baseline`;
     $("bt-limits-note").textContent = d.limits_note || "";
+
+    // Side-by-side visual Model vs. Baseline comparison bars (super easy for judges to read!)
+    const timS = fs.timestral_209m || {};
+    const c8S = fs.calendar_8w || {};
+    const c52S = fs.calendar_52w || {};
+    const snS = fs.seasonal_naive || {};
+    const maxMae = Math.max(timS.mae_mw || 1, c8S.mae_mw || 1, c52S.mae_mw || 1, snS.mae_mw || 1);
+    const maxPin = Math.max(timS.mean_pinball || 1, c8S.mean_pinball || 1, c52S.mean_pinball || 1, snS.mean_pinball || 1);
+
+    const makeBar = (label, valText, pct, cls, isOurs = false) => `
+      <div class="bt-bar-row">
+        <div class="bt-bar-head">
+          <span class="bt-bar-name ${isOurs ? "is-ours" : ""}">${esc(label)}</span>
+          <span class="bt-bar-val">${esc(valText)}</span>
+        </div>
+        <div class="bt-bar-track"><div class="bt-bar-fill ${cls}" style="width:${Math.max(6, Math.min(100, Math.round(pct)))}%"></div></div>
+      </div>`;
+
+    $("bt-forecast-bars").innerHTML = [
+      makeBar("Timestral-209M (Ours) — Avg Error (MAE)", `${fmtNum(timS.mae_mw, 0)} MW`, ((timS.mae_mw || 0) / maxMae) * 100, "fill-ours", true),
+      makeBar("Calendar 8-Week (Old Habit) — Avg Error (MAE)", `${fmtNum(c8S.mae_mw, 0)} MW`, ((c8S.mae_mw || 0) / maxMae) * 100, "fill-baseline"),
+      makeBar("Timestral-209M (Ours) — Range Pinball Loss", `${fmtNum(timS.mean_pinball, 1)} MW`, ((timS.mean_pinball || 0) / maxPin) * 100, "fill-ours", true),
+      makeBar("Calendar 8-Week (Old Habit) — Range Pinball Loss", `${fmtNum(c8S.mean_pinball, 1)} MW`, ((c8S.mean_pinball || 0) / maxPin) * 100, "fill-baseline"),
+      makeBar("Timestral-209M — Safety Band Hit Rate (80% ideal)", `${fmtNum(timS.coverage_pct, 1)}%`, timS.coverage_pct || 0, "fill-ours", true),
+      makeBar("Calendar 8-Week — Safety Band Hit Rate (80% ideal)", `${fmtNum(c8S.coverage_pct, 1)}%`, c8S.coverage_pct || 0, "fill-baseline"),
+    ].join("");
+
+    const dt = d.decision_table || [];
+    const maxPeak = Math.max(...dt.map((r) => Number(r.mean_realized_peak_mw || 0)), 1);
+    $("bt-decision-bars").innerHTML = dt
+      .filter((r) => ["oracle", "timestral_q90", "calendar_8w", "seasonal_naive", "calendar_52w"].includes(r.policy_key))
+      .map((r) => {
+        const cls =
+          r.policy_key === "timestral_q90"
+            ? "fill-ours"
+            : r.policy_key === "oracle"
+            ? "fill-oracle"
+            : r.policy_key === "calendar_8w"
+            ? "fill-baseline"
+            : "fill-neutral";
+        const tag =
+          r.policy_key === "oracle"
+            ? "Perfect Hindsight Ceiling"
+            : r.policy_key === "timestral_q90"
+            ? "Timestral-209M q90 (Ours)"
+            : r.policy_key === "calendar_8w"
+            ? "Calendar 8-Week (Old Habit)"
+            : r.policy_name;
+        const valTxt = `${fmtNum(r.mean_realized_peak_mw, 0)} MW peak (+${fmtNum(r.mean_regret_vs_oracle_mw, 0)} MW regret)`;
+        return makeBar(tag, valTxt, (Number(r.mean_realized_peak_mw || 0) / maxPeak) * 100, cls, r.is_ours);
+      })
+      .join("");
 
     if (d.trace_url) {
       $("bt-trace-link").href = d.trace_url;
