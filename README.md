@@ -1,8 +1,35 @@
-# Fenêtre on Occitanie — Smart Maintenance Window Scheduler
+# Fenêtre on Occitanie: maintenance windows chosen on the worst case
 
-Predictive maintenance scheduling for **Occitanie (`FR-76`)**, built at the **Mistral × ClickHouse "Ahead of Time"** hackathon.
+[![CI](https://github.com/MentaNew/fenetre-occitanie/actions/workflows/ci.yml/badge.svg)](https://github.com/MentaNew/fenetre-occitanie/actions/workflows/ci.yml)
+
+Grid maintenance crews take equipment out of service for a few hours at a time, usually in a habitual slot. Fenêtre
+forecasts the next 7 days of residual load (consumption minus wind and solar) for the French region of Occitanie as a
+range, not a single line, and proposes the window that leaves the most headroom **if the pessimistic end of the range
+comes true**. An agent picks among the optimizer's plans, a critic checks every number it cites, and nothing happens
+until a named person approves.
+
+Built in one day by a team of four at the **Mistral × ClickHouse "Ahead of Time" hackathon** (Paris, 5 Dec 2026).
+The team's submission is [JarmouniA/quantile-window](https://github.com/JarmouniA/quantile-window); this repository
+continues from it.
 
 ![Forecast and plan: the 7-day residual-load band, the proposed window, and the agent's critic-checked choice](docs/screenshots/plan-and-agent-decision.png)
+
+## How a run flows
+```mermaid
+flowchart LR
+  D[(ClickHouse<br/>éCO2mix hourly)] --> F[Timestral-209M<br/>q10 / q50 / q90]
+  F --> O[Optimizer<br/>top 3 plans + the habit]
+  O --> A[Orchestrator agent<br/>Mistral Large]
+  A --> C{Critic<br/>numbers + runbook}
+  C -- rejected, max 2 re-plans --> A
+  C -- approved --> H[Named human<br/>approves or rejects]
+  H --> X[Dry-run actions<br/>.ics + mock work order]
+  A -.-> L[Langfuse trace]
+  C -.-> L
+  H -.-> L
+```
+The forecast and the optimizer are deterministic code. The agent chooses among their plans and explains the choice;
+it never builds a window or computes a number itself.
 
 ## What It Does
 1. **7-Day Probabilistic Forecasting (`Timestral-209M`):** Pulls live Occitanie hourly `éCO2mix` history from **ClickHouse Cloud** (`25,668` continuous UTC hours from `2024-01-01` through `2026-12-05`, combining ODRÉ consolidated + real-time feeds) and forecasts `q10 / q50 / q90` ranges across **Net Load (`consumption − wind − solar`)**, **Consumption**, **Wind**, and **Solar**.
@@ -43,7 +70,7 @@ emits a `[SANDBOX]` calendar file and mock work order (dry run), and scores the 
 ```
 The sections below are the same steps by hand.
 
-### 1. Launch the Web UI (Port `8001` — no clash with ERCOT on `8000`)
+### 1. Launch the Web UI
 ```bash
 # from the repo root, with the virtualenv active
 uvicorn web.server:app --host 127.0.0.1 --port 8001
@@ -99,6 +126,17 @@ Source: RTE éCO2mix via ODRÉ (Open Data Réseaux Énergies), Licence Ouverte /
 3. **The backtest is on unseen data.** Held-out origins from 15 Oct 2026, Timestral's release date; protocol in [`BACKTEST.md`](BACKTEST.md).
 4. **Everything is traced.** Every Mistral call, failed calls and retries included, is a Langfuse generation made through `fenetre/llm.py`. Every agent run is one trace.
 5. **No faked results.** Stubs and synthetic data are labelled in the data and on screen. Supply is an assumption, labelled as such.
+
+## Team and my role
+| Who | Part |
+|---|---|
+| **El Mehdi El Kasmi** ([@MentaNew](https://github.com/MentaNew)) | The agent layer: the Mistral Agents API orchestrator, the critic, the tool wrappers and their contracts (`fenetre/agents/`, `fenetre/llm.py`), with its tests |
+| **Udhayakumar Velou** ([@Udhayakumar-Velou](https://github.com/Udhayakumar-Velou)) | The Occitanie pipeline: data load, forecast adapter, optimizer, backtest, approval, and the web UI |
+| **Yaswanthkumar Gothireddy** | The standalone Timestral forecast and evaluation script (`forecast.py`) |
+| **Abderrahmane Jarmouni** ([@JarmouniA](https://github.com/JarmouniA)) | Architecture, the dataset, integrating the agents onto the real pipeline, `run.sh` |
+
+Since the hackathon I have added CI and made `run.sh` work outside the team container. The git history shows who
+wrote what.
 
 ## Credits
 - **Mistral AI:** Timestral-209M and Mistral Large. **ClickHouse:** the database. **Langfuse:** tracing and evaluation.
