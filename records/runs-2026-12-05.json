@@ -1,0 +1,58 @@
+{
+  "note": "Two agent runs of 5 Dec 2026, TRANSCRIBED BY HAND from the screenshots in docs/screenshots/. No machine-readable record of these runs was kept. Every value below is text visible in the named screenshot; nothing is computed or filled in. Hourly forecast curves were not recorded and exist only as the images.",
+  "transcribed_on": "2026-12-07",
+  "runs": [
+    {
+      "run_id": "run-20261205T161658Z-886a",
+      "kind": "critic catch (injected test), then re-plan",
+      "screenshots": ["docs/screenshots/plan-and-agent-decision.png", "docs/screenshots/under-the-hood.png"],
+      "model": "mistral-large-4",
+      "job": {"asset": "OCC-WF-01", "job_id": "J01", "mw_offline": 100, "duration_h": 4},
+      "forecast": {"origin_utc": "2026-12-05 12:00", "horizon_h": 168, "model": "Timestral-209M", "series": 4, "latency_ms": 651},
+      "window_utc": {"date": "2026-12-11", "start": "10:00", "end": "14:00"},
+      "window_peak_gw": {"q50": 3.62, "q90": 4.82},
+      "margin_q10_mw": 3585,
+      "margin_vs_habitual_midday_mw": 499,
+      "supply_assumed_mw": 8505,
+      "reasons": [
+        "P1 gives the highest worst-case margin of 3584.9 MW, well above the habit schedule's 3085.8 MW.",
+        "The job is shifted by 71 h to 2026-12-11, keeping 0.0 MWh of outage energy in the tightest decile and clear of the tightest window.",
+        "P1 respects the runbook: single job, start at 11:00 local within the day-shift hours, inside the job window, and the 71 h move gives ample notice."
+      ],
+      "critic": {
+        "final": "PASS, loop 2",
+        "loop_1": {
+          "verdict": "REJECTED",
+          "label": "injected test",
+          "mismatches": [
+            "numbers_cited[0] plan:P1.min_margin_q10_mw: the tool returned 3584.9 (cited 3585.9)",
+            "reasons[0]: number not in numbers_cited (cited 3584.9)",
+            "reasons[2]: number not in numbers_cited (cited 48.0)"
+          ]
+        }
+      },
+      "proposal_id": "prop-run-20261205T161658Z-886a-L1-REQ-J01",
+      "cost": {"tokens": 14055, "usd_estimate": 0.0332, "grounding_score": 0.5},
+      "llm_steps": [
+        {"name": "orchestrator:step 1", "tokens": 1765, "usd_estimate": 0.00396, "latency_ms": 2164},
+        {"name": "orchestrator:step 2", "tokens": 3101}
+      ]
+    },
+    {
+      "run_id": "run-20261205T154052Z-c3b5",
+      "kind": "proposal waiting at the human gate",
+      "screenshots": ["docs/screenshots/human-approval-gate.png"],
+      "job": {"asset": "OCC-WF-01", "job_id": "REQ-J01", "mw_offline": 100, "duration_h": 4, "asset_type": "local_unit", "corridor": "littoral", "crew": "crew-littoral"},
+      "window_utc": {"date": "2026-12-11", "start": "10:00", "end": "14:00"},
+      "window_peak_gw": {"q50": 3.62, "q90": 4.82},
+      "margin_q10_mw": 3585,
+      "plans_min_margin_q10_mw": {"P1": 3584.9, "P2": 3394.5, "P3": 3324.7},
+      "habit_margin_q10_mw": 3085.8,
+      "shift": {"hours": 71, "from": "2026-12-08T12:00:00+01:00", "to_start": "2026-12-11T11:00+01:00", "to_end": "2026-12-11T15:00+01:00"},
+      "critic": {"final": "passed: every cited number matches a tool output and no runbook rule is broken", "rejected_earlier": "P1 (loop 0: mismatch reasons[2]: number not in numbers_cited)"},
+      "proposal_id": "prop-run-20261205T154052Z-c3b5-L1-REQ-J01",
+      "cost": {"usd_estimate": 0.0322},
+      "gate": {"waiting": 15, "approved_sandbox_emitted": 4}
+    }
+  ]
+}
